@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Treino de Coleta</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    font-family:'Segoe UI',Arial,sans-serif;
+    background:linear-gradient(135deg,#0d47a1,#26a69a);
+    color:white;
+    min-height:100vh;
+}
+
+.header{text-align:center;padding:25px 15px}
+.header h1{margin:0;font-size:38px}
+.header p{font-size:18px;opacity:.85}
+
+.card{
+    width:90%;
+    max-width:900px;
+    margin:30px auto;
+    background:white;
+    color:#222;
+    padding:28px;
+    border-radius:24px;
+    box-shadow:0 12px 30px rgba(0,0,0,.25);
+}
+
+.top{
+    display:flex;
+    justify-content:space-between;
+    font-size:18px;
+    margin-bottom:25px;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
+.question{font-size:24px;margin-bottom:20px}
+
+.options{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+    gap:15px;
+}
+
+.option{
+    border:none;
+    border-radius:18px;
+    padding:18px;
+    font-size:17px;
+    font-weight:bold;
+    cursor:pointer;
+    background:#f1f5f9;
+    color:#222;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    transition:.2s;
+}
+
+.option:hover{transform:scale(1.03);background:#dceeff}
+.option:disabled{cursor:not-allowed;opacity:.8}
+
+.tubo-icon{
+    width:28px;
+    height:55px;
+    border-radius:8px 8px 14px 14px;
+    border:2px solid #ddd;
+    display:inline-block;
+    flex-shrink:0;
+}
+
+.roxo{background:purple}
+.azul{background:#0d47a1}
+.cinza{background:#616161}
+.vermelho{background:#e53935}
+.verde{background:#2e7d32}
+.amarelo{background:#ffb300}
+.branco{background:white;border:2px solid #777}
+.preto{background:#222}
+
+.btn{
+    width:100%;
+    padding:16px;
+    margin-top:20px;
+    border:none;
+    border-radius:16px;
+    background:#26a69a;
+    color:white;
+    font-size:18px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.btn-clear{background:#777}
+.btn-final{background:#0d47a1}
+
+.feedback{
+    margin-top:20px;
+    padding:15px;
+    border-radius:15px;
+    font-weight:bold;
+    display:none;
+}
+
+.ok{background:#d1f7d6;color:#146c2e}
+.erro{background:#ffd6d6;color:#9b1c1c}
+.alerta{background:#fff3cd;color:#7a5a00}
+
+.seq-box{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:12px;
+}
+
+.seq-item{
+    background:#f1f5f9;
+    color:#222;
+    border:none;
+    border-radius:16px;
+    padding:14px;
+    font-weight:bold;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.seq-view{
+    background:#eef6ff;
+    border-radius:16px;
+    padding:15px;
+    margin-top:18px;
+    min-height:60px;
+    font-weight:bold;
+}
+
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h1>🧪 Treino de Coleta</h1>
+    <p>Aprenda. Pratique. Acerte sempre.</p>
+</div>
+
+<div class="card" id="quiz">
+    <div class="top">
+        <div>Modo: <b>Adaptativo</b></div>
+        <div>Pontos: <b id="pontos">0</b></div>
+        <div>❤️ <b id="vidas">3</b></div>
+        <div>Questão: <b id="contador">1</b></div>
+    </div>
+
+    <h2 class="question" id="pergunta"></h2>
+    <div class="options" id="opcoes"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="btn hidden" id="proxima">Próxima</button>
+</div>
+
+<div class="card hidden" id="sequencia">
+    <div class="top">
+        <div>Fase: <b>Sequência correta</b></div>
+        <div>Pontos: <b id="pontosSeq">0</b></div>
+        <div>❤️ <b id="vidasSeq">3</b></div>
+    </div>
+
+    <h2>🔢 Monte a ordem correta dos tubos</h2>
+    <p>Clique nos tubos na sequência recomendada de coleta.</p>
+
+    <div class="seq-box" id="listaSeq"></div>
+
+    <div class="seq-view">
+        Sua sequência:<br>
+        <span id="ordemEscolhida">Nenhum tubo selecionado</span>
+    </div>
+
+    <div class="feedback" id="feedbackSeq"></div>
+
+    <button class="btn" onclick="verificarSequencia()">Verificar sequência</button>
+    <button class="btn btn-clear" onclick="limparSequencia()">Limpar sequência</button>
+    <button class="btn btn-final hidden" id="btnFinalizar" onclick="finalizar()">Finalizar</button>
+</div>
+
+<div class="card hidden" id="fim">
+    <h2>🏁 Resultado Final</h2>
+    <p id="resultado"></p>
+    <button class="btn" onclick="location.reload()">Jogar novamente</button>
+</div>
+
+<script>
+let pontos = 0;
+let vidas = 3;
+let numeroQuestao = 1;
+let perguntaAtualId = "q1";
+let proximaId = "";
+let ordemUsuario = [];
+let erros = 0;
+let acertos = 0;
+
+const perguntas = [
+{
+    id:"q1",
+    pergunta:"Qual tubo é usado para hemograma completo?",
+    opcoes:[
+        {texto:"Roxo - EDTA", cor:"roxo"},
+        {texto:"Azul - Citrato", cor:"azul"},
+        {texto:"Cinza - Fluoreto", cor:"cinza"},
+        {texto:"Vermelho - Soro", cor:"vermelho"}
+    ],
+    correta:0,
+    explicacao:"O tubo roxo contém EDTA e é usado em exames hematológicos, como hemograma.",
+    proximaCorreta:"q2A",
+    proximaErrada:"q2B"
+},
+{
+    id:"q2A",
+    pergunta:"Por que o EDTA é usado em exames hematológicos?",
+    opcoes:[
+        {texto:"Porque preserva células sanguíneas", cor:"roxo"},
+        {texto:"Porque separa glicose", cor:"cinza"},
+        {texto:"Porque ativa coagulação", cor:"azul"},
+        {texto:"Porque contém gel separador", cor:"amarelo"}
+    ],
+    correta:0,
+    explicacao:"O EDTA impede a coagulação e preserva as células sanguíneas.",
+    proximaCorreta:"q3",
+    proximaErrada:"q2B"
+},
+{
+    id:"q2B",
+    pergunta:"Reforço: o EDTA é um tipo de:",
+    opcoes:[
+        {texto:"Anticoagulante", cor:"roxo"},
+        {texto:"Corante", cor:"vermelho"},
+        {texto:"Soro", cor:"amarelo"},
+        {texto:"Açúcar", cor:"cinza"}
+    ],
+    correta:0,
+    explicacao:"O EDTA é um anticoagulante usado principalmente na hematologia.",
+    proximaCorreta:"q3",
+    proximaErrada:"q3"
+},
+{
+    id:"q3",
+    pergunta:"Qual tubo é usado para exames de coagulação, como TAP e TTPA?",
+    opcoes:[
+        {texto:"Vermelho - Soro", cor:"vermelho"},
+        {texto:"Azul - Citrato", cor:"azul"},
+        {texto:"Verde - Heparina", cor:"verde"},
+        {texto:"Cinza - Fluoreto", cor:"cinza"}
+    ],
+    correta:1,
+    explicacao:"O tubo azul contém citrato de sódio e é indicado para exames de coagulação.",
+    proximaCorreta:"q4A",
+    proximaErrada:"q4B"
+},
+{
+    id:"q4A",
+    pergunta:"Qual aditivo está no tubo azul?",
+    opcoes:[
+        {texto:"Citrato de sódio", cor:"azul"},
+        {texto:"EDTA", cor:"roxo"},
+        {texto:"Heparina", cor:"verde"},
+        {texto:"Fluoreto", cor:"cinza"}
+    ],
+    correta:0,
+    explicacao:"O citrato de sódio é o aditivo do tubo azul.",
+    proximaCorreta:"q5",
+    proximaErrada:"q4B"
+},
+{
+    id:"q4B",
+    pergunta:"Reforço: o tubo azul está mais relacionado a:",
+    opcoes:[
+        {texto:"Coagulação", cor:"azul"},
+        {texto:"Glicemia", cor:"cinza"},
+        {texto:"Metais pesados", cor:"branco"},
+        {texto:"Hemograma", cor:"roxo"}
+    ],
+    correta:0,
+    explicacao:"O tubo azul é usado para exames de coagulação.",
+    proximaCorreta:"q5",
+    proximaErrada:"q5"
+},
+{
+    id:"q5",
+    pergunta:"Qual tubo é indicado para glicemia?",
+    opcoes:[
+        {texto:"Cinza - Fluoreto", cor:"cinza"},
+        {texto:"Roxo - EDTA", cor:"roxo"},
+        {texto:"Branco", cor:"branco"},
+        {texto:"Amarelo - Gel", cor:"amarelo"}
+    ],
+    correta:0,
+    explicacao:"O tubo cinza contém fluoreto, ajudando a preservar a glicose.",
+    proximaCorreta:"q6A",
+    proximaErrada:"q6B"
+},
+{
+    id:"q6A",
+    pergunta:"Além de glicemia, o tubo cinza também pode ser usado para:",
+    opcoes:[
+        {texto:"Lactato e hemoglobina glicada", cor:"cinza"},
+        {texto:"TAP e TTPA", cor:"azul"},
+        {texto:"Metais pesados", cor:"branco"},
+        {texto:"Hemocultura", cor:"preto"}
+    ],
+    correta:0,
+    explicacao:"O tubo cinza é associado a glicemia, lactato e hemoglobina glicada.",
+    proximaCorreta:"q7",
+    proximaErrada:"q6B"
+},
+{
+    id:"q6B",
+    pergunta:"Reforço: qual aditivo está ligado ao tubo cinza?",
+    opcoes:[
+        {texto:"Fluoreto", cor:"cinza"},
+        {texto:"EDTA", cor:"roxo"},
+        {texto:"Citrato", cor:"azul"},
+        {texto:"Heparina", cor:"verde"}
+    ],
+    correta:0,
+    explicacao:"O fluoreto é usado para preservar a glicose.",
+    proximaCorreta:"q7",
+    proximaErrada:"q7"
+},
+{
+    id:"q7",
+    pergunta:"Qual tubo possui heparina?",
+    opcoes:[
+        {texto:"Verde", cor:"verde"},
+        {texto:"Azul", cor:"azul"},
+        {texto:"Roxo", cor:"roxo"},
+        {texto:"Vermelho", cor:"vermelho"}
+    ],
+    correta:0,
+    explicacao:"O tubo verde contém heparina e é usado para plasma em alguns exames bioquímicos.",
+    proximaCorreta:"q8A",
+    proximaErrada:"q8B"
+},
+{
+    id:"q8A",
+    pergunta:"O tubo verde é mais indicado para obter:",
+    opcoes:[
+        {texto:"Plasma", cor:"verde"},
+        {texto:"Soro puro", cor:"vermelho"},
+        {texto:"Hemocultura", cor:"preto"},
+        {texto:"Metais pesados", cor:"branco"}
+    ],
+    correta:0,
+    explicacao:"A heparina permite obtenção de plasma para determinados exames.",
+    proximaCorreta:"q9",
+    proximaErrada:"q8B"
+},
+{
+    id:"q8B",
+    pergunta:"Reforço: a heparina está associada ao tubo:",
+    opcoes:[
+        {texto:"Verde", cor:"verde"},
+        {texto:"Roxo", cor:"roxo"},
+        {texto:"Cinza", cor:"cinza"},
+        {texto:"Azul", cor:"azul"}
+    ],
+    correta:0,
+    explicacao:"O tubo verde contém heparina.",
+    proximaCorreta:"q9",
+    proximaErrada:"q9"
+},
+{
+    id:"q9",
+    pergunta:"Qual tubo é usado para obtenção de soro?",
+    opcoes:[
+        {texto:"Roxo - EDTA", cor:"roxo"},
+        {texto:"Vermelho - Soro", cor:"vermelho"},
+        {texto:"Cinza - Fluoreto", cor:"cinza"},
+        {texto:"Azul - Citrato", cor:"azul"}
+    ],
+    correta:1,
+    explicacao:"O tubo vermelho é usado para obtenção de soro em bioquímica, sorologia e hormônios.",
+    proximaCorreta:"q10A",
+    proximaErrada:"q10B"
+},
+{
+    id:"q10A",
+    pergunta:"Qual tubo possui gel separador?",
+    opcoes:[
+        {texto:"Amarelo", cor:"amarelo"},
+        {texto:"Roxo", cor:"roxo"},
+        {texto:"Azul", cor:"azul"},
+        {texto:"Cinza", cor:"cinza"}
+    ],
+    correta:0,
+    explicacao:"O tubo amarelo possui gel separador, facilitando a separação do soro ou plasma.",
+    proximaCorreta:"q11",
+    proximaErrada:"q10B"
+},
+{
+    id:"q10B",
+    pergunta:"Reforço: o tubo vermelho/amarelo é muito usado em:",
+    opcoes:[
+        {texto:"Bioquímica e sorologia", cor:"vermelho"},
+        {texto:"Coagulação", cor:"azul"},
+        {texto:"Glicemia", cor:"cinza"},
+        {texto:"Hemograma", cor:"roxo"}
+    ],
+    correta:0,
+    explicacao:"Os tubos vermelho e amarelo são associados a exames de soro, bioquímica e sorologia.",
+    proximaCorreta:"q11",
+    proximaErrada:"q11"
+},
+{
+    id:"q11",
+    pergunta:"Qual tubo é utilizado para exames de metais pesados?",
+    opcoes:[
+        {texto:"Branco", cor:"branco"},
+        {texto:"Vermelho", cor:"vermelho"},
+        {texto:"Roxo", cor:"roxo"},
+        {texto:"Amarelo", cor:"amarelo"}
+    ],
+    correta:0,
+    explicacao:"O tubo branco é utilizado em exames específicos, como pesquisa de metais pesados.",
+    proximaCorreta:"q12",
+    proximaErrada:"q12"
+},
+{
+    id:"q12",
+    pergunta:"Por que a ordem dos tubos deve ser respeitada?",
+    opcoes:[
+        {texto:"Para evitar contaminação por aditivos", cor:"verde"},
+        {texto:"Apenas por organização visual", cor:"cinza"},
+        {texto:"Para deixar a coleta mais rápida", cor:"azul"},
+        {texto:"Não interfere nos exames", cor:"vermelho"}
+    ],
+    correta:0,
+    explicacao:"A ordem evita contaminação cruzada entre aditivos, preservando a qualidade da amostra.",
+    proximaCorreta:"sequencia",
+    proximaErrada:"sequencia"
+}
+];
+
+const ordemCorreta = [
+    "Hemocultura",
+    "Azul",
+    "Vermelho/Amarelo",
+    "Verde",
+    "Branco",
+    "Roxo",
+    "Cinza"
+];
+
+const tubosSequencia = [
+    {nome:"Roxo", cor:"roxo"},
+    {nome:"Cinza", cor:"cinza"},
+    {nome:"Azul", cor:"azul"},
+    {nome:"Verde", cor:"verde"},
+    {nome:"Hemocultura", cor:"preto"},
+    {nome:"Branco", cor:"branco"},
+    {nome:"Vermelho/Amarelo", cor:"amarelo"}
+];
+
+const elPergunta = document.getElementById("pergunta");
+const elOpcoes = document.getElementById("opcoes");
+const elFeedback = document.getElementById("feedback");
+const elPontos = document.getElementById("pontos");
+const elVidas = document.getElementById("vidas");
+const elContador = document.getElementById("contador");
+const btnProxima = document.getElementById("proxima");
+
+function getPerguntaById(id){
+    return perguntas.find(p => p.id === id);
+}
+
+function carregarPergunta(){
+    const q = getPerguntaById(perguntaAtualId);
+
+    elPergunta.innerText = q.pergunta;
+    elContador.innerText = numeroQuestao;
+    elOpcoes.innerHTML = "";
+    elFeedback.style.display = "none";
+    btnProxima.classList.add("hidden");
+
+    q.opcoes.forEach((opcao, index)=>{
+        const botao = document.createElement("button");
+        botao.className = "option";
+        botao.innerHTML = `
+            <span class="tubo-icon ${opcao.cor}"></span>
+            ${opcao.texto}
+        `;
+        botao.onclick = () => responder(index);
+        elOpcoes.appendChild(botao);
+    });
+}
+
+function responder(index){
+    const q = getPerguntaById(perguntaAtualId);
+
+    document.querySelectorAll(".option").forEach(btn => btn.disabled = true);
+
+    if(index === q.correta){
+        pontos += 10;
+        acertos++;
+        proximaId = q.proximaCorreta;
+        elFeedback.className = "feedback ok";
+        elFeedback.innerHTML = "✅ Correto!<br>" + q.explicacao;
+    }else{
+        vidas--;
+        erros++;
+        proximaId = q.proximaErrada;
+        elFeedback.className = "feedback erro";
+        elFeedback.innerHTML = "❌ Errado!<br>" + q.explicacao;
+    }
+
+    atualizarPlacar();
+    elFeedback.style.display = "block";
+
+    if(vidas <= 0){
+        btnProxima.innerText = "Ver resultado";
+        btnProxima.classList.remove("hidden");
+        proximaId = "fim";
+        return;
+    }
+
+    btnProxima.classList.remove("hidden");
+}
+
+btnProxima.onclick = ()=>{
+    if(proximaId === "fim"){
+        finalizar();
+        return;
+    }
+
+    if(proximaId === "sequencia"){
+        iniciarSequencia();
+        return;
+    }
+
+    perguntaAtualId = proximaId;
+    numeroQuestao++;
+    carregarPergunta();
+};
+
+function iniciarSequencia(){
+    document.getElementById("quiz").classList.add("hidden");
+    document.getElementById("sequencia").classList.remove("hidden");
+
+    document.getElementById("pontosSeq").innerText = pontos;
+    document.getElementById("vidasSeq").innerText = vidas;
+
+    const lista = document.getElementById("listaSeq");
+    lista.innerHTML = "";
+
+    tubosSequencia.forEach(tubo=>{
+        const btn = document.createElement("button");
+        btn.className = "seq-item";
+        btn.innerHTML = `
+            <span class="tubo-icon ${tubo.cor}"></span>
+            ${tubo.nome}
+        `;
+        btn.onclick = () => adicionarSequencia(tubo.nome);
+        lista.appendChild(btn);
+    });
+}
+
+function adicionarSequencia(nome){
+    if(ordemUsuario.includes(nome)) return;
+
+    ordemUsuario.push(nome);
+    document.getElementById("ordemEscolhida").innerText = ordemUsuario.join(" → ");
+}
+
+function limparSequencia(){
+    ordemUsuario = [];
+    document.getElementById("ordemEscolhida").innerText = "Nenhum tubo selecionado";
+    document.getElementById("feedbackSeq").style.display = "none";
+    document.getElementById("btnFinalizar").classList.add("hidden");
+}
+
+function verificarSequencia(){
+    const feedbackSeq = document.getElementById("feedbackSeq");
+    const btnFinalizar = document.getElementById("btnFinalizar");
+
+    if(ordemUsuario.length < ordemCorreta.length){
+        feedbackSeq.className = "feedback alerta";
+        feedbackSeq.innerHTML = "⚠️ Selecione todos os tubos antes de verificar.";
+        feedbackSeq.style.display = "block";
+        return;
+    }
+
+    let correta = true;
+
+    for(let i = 0; i < ordemCorreta.length; i++){
+        if(ordemUsuario[i] !== ordemCorreta[i]){
+            correta = false;
+            break;
+        }
+    }
+
+    if(correta){
+        pontos += 30;
+        acertos++;
+        feedbackSeq.className = "feedback ok";
+        feedbackSeq.innerHTML = "✅ Perfeito! Sequência correta de coleta.";
+        btnFinalizar.innerText = "Finalizar com sucesso";
+    }else{
+        vidas--;
+        erros++;
+        feedbackSeq.className = "feedback erro";
+        feedbackSeq.innerHTML =
+        "❌ Sequência incorreta.<br><br>" +
+        "Ordem correta:<br><b>" + ordemCorreta.join(" → ") + "</b>";
+        btnFinalizar.innerText = "Ver resultado final";
+    }
+
+    atualizarPlacar();
+    document.getElementById("pontosSeq").innerText = pontos;
+    document.getElementById("vidasSeq").innerText = vidas;
+
+    feedbackSeq.style.display = "block";
+    btnFinalizar.classList.remove("hidden");
+}
+
+function atualizarPlacar(){
+    elPontos.innerText = pontos;
+    elVidas.innerText = vidas;
+}
+
+function finalizar(){
+    document.getElementById("quiz").classList.add("hidden");
+    document.getElementById("sequencia").classList.add("hidden");
+    document.getElementById("fim").classList.remove("hidden");
+
+    let nivel = "";
+
+    if(pontos >= 120){
+        nivel = "🏆 Excelente! Você dominou os tubos de coleta.";
+    }else if(pontos >= 80){
+        nivel = "✅ Muito bom! Continue praticando.";
+    }else if(pontos >= 40){
+        nivel = "📚 Regular. Revise os tipos de tubos e seus aditivos.";
+    }else{
+        nivel = "⚠️ Precisa revisar mais o conteúdo.";
+    }
+
+    document.getElementById("resultado").innerHTML =
+    `Pontuação: <b>${pontos}</b><br>
+     Acertos: <b>${acertos}</b><br>
+     Erros: <b>${erros}</b><br>
+     Vidas restantes: <b>${vidas}</b><br><br>
+     ${nivel}<br><br>
+     <small>O jogo usou sequência adaptativa: quando você acerta, avança para perguntas mais específicas; quando erra, recebe perguntas de reforço.</small>`;
+}
+
+carregarPergunta();
+</script>
+
+</body>
+</html>
